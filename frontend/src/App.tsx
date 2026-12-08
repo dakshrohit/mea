@@ -1,0 +1,435 @@
+
+import { useEffect, useState } from "react";
+import {
+  RadioTower,
+  Wifi,
+  Film,
+  BookOpen,
+  FileText,
+  HardDrive,
+  Activity,
+  Upload,
+  Settings,
+  Menu,
+  ArrowUpRight,
+  RefreshCw,
+  FolderOpen,
+  File,
+  ChevronLeft,
+} from "lucide-react";
+
+import "./App.css";
+
+type Category = "media" | "documents" | "knowledge";
+
+interface NetworkEntry {
+  interface: string;
+  ip: string;
+  url: string;
+}
+
+interface NetworkResponse {
+  hotspot: NetworkEntry | null;
+  wifi: NetworkEntry | null;
+  other: NetworkEntry[];
+}
+
+interface ContentCategory {
+  count: number;
+  totalSize: number;
+}
+
+interface ContentSummary {
+  media: ContentCategory;
+  documents: ContentCategory;
+  knowledge: ContentCategory;
+}
+
+interface LibraryFile {
+  name: string;
+  path: string;
+  size: number;
+  modifiedAt: string;
+}
+
+const categoryDetails = {
+  media: { title: "Media", icon: Film, description: "Your movies and videos" },
+  documents: { title: "Documents", icon: FileText, description: "Books, PDFs and files" },
+  knowledge: { title: "Knowledge", icon: BookOpen, description: "Your offline knowledge library" },
+};
+
+function formatSize(bytes: number) {
+  if (bytes === 0) return "0 Bytes";
+  const units = ["Bytes", "KB", "MB", "GB", "TB"];
+  const index = Math.floor(Math.log(bytes) / Math.log(1024));
+  return `${(bytes / Math.pow(1024, index)).toFixed(2)} ${units[index]}`;
+}
+
+function App() {
+  const [network, setNetwork] = useState<NetworkResponse | null>(null);
+  const [serverOnline, setServerOnline] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [content, setContent] = useState<ContentSummary | null>(null);
+  const [lastChecked, setLastChecked] = useState<Date | null>(null);
+
+  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
+  const [files, setFiles] = useState<LibraryFile[]>([]);
+  const [filesLoading, setFilesLoading] = useState(false);
+  const [libraryError, setLibraryError] = useState("");
+
+  async function fetchStatus() {
+    try {
+      const [health, networkResponse] = await Promise.all([
+        fetch("/health"),
+        fetch("/api/network"),
+      ]);
+
+      if (!health.ok || !networkResponse.ok) {
+        throw new Error("Server unavailable");
+      }
+
+      const data = await networkResponse.json();
+
+      setNetwork(data.network);
+      setServerOnline(true);
+      setLastChecked(new Date());
+    } catch {
+      setServerOnline(false);
+      setNetwork(null);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function fetchContent() {
+    try {
+      const response = await fetch("/api/content/summary");
+      if (!response.ok) throw new Error("Unable to fetch content");
+
+      const data = await response.json();
+      if (data.success) setContent(data.content);
+    } catch (error) {
+      console.error("Content summary error:", error);
+    }
+  }
+
+  async function fetchLibrary(category: Category) {
+    setFilesLoading(true);
+    setLibraryError("");
+
+    try {
+      const response = await fetch(`/api/library/${category}`);
+      if (!response.ok) throw new Error("Unable to load files");
+
+      const data = await response.json();
+
+      if (!data.success) throw new Error(data.message || "Library error");
+
+      setFiles(data.files);
+    } catch (error) {
+      setFiles([]);
+      setLibraryError(
+        error instanceof Error ? error.message : "Something went wrong"
+      );
+    } finally {
+      setFilesLoading(false);
+    }
+  }
+
+  function openCategory(category: Category) {
+    setSelectedCategory(category);
+    fetchLibrary(category);
+  }
+
+  function goHome() {
+    setSelectedCategory(null);
+  }
+
+  useEffect(() => {
+    fetchStatus();
+    fetchContent();
+
+    const interval = setInterval(() => {
+      fetchStatus();
+      fetchContent();
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const hotspotUrl = network?.hotspot?.url;
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-icon">
+            <RadioTower size={19} />
+          </div>
+          <span>mea</span>
+        </div>
+
+        <div className="nav-label">WORKSPACE</div>
+
+        <nav>
+          <button
+            className={`nav-item ${!selectedCategory ? "active" : ""}`}
+            onClick={goHome}
+          >
+            <Activity size={17} />
+            Overview
+          </button>
+
+          {(["media", "knowledge", "documents"] as Category[]).map((category) => {
+            const Icon = categoryDetails[category].icon;
+
+            return (
+              <button
+                key={category}
+                className={`nav-item ${selectedCategory === category ? "active" : ""}`}
+                onClick={() => openCategory(category)}
+              >
+                <Icon size={17} />
+                {categoryDetails[category].title}
+              </button>
+            );
+          })}
+
+          <button className="nav-item" onClick={() => alert("Uploads coming next")}>
+            <Upload size={17} />
+            Uploads
+          </button>
+        </nav>
+
+        <div className="sidebar-bottom">
+          <button className="nav-item" onClick={() => alert("Settings coming later")}>
+            <Settings size={17} />
+            Settings
+          </button>
+          <div className="version">mea v0.1.0</div>
+        </div>
+      </aside>
+
+      <main className="main-content">
+        <header className="topbar">
+          <button className="mobile-menu" aria-label="Menu">
+            <Menu size={20} />
+          </button>
+
+          <span className="breadcrumb">
+            Workspace / {selectedCategory ? categoryDetails[selectedCategory].title : "Overview"}
+          </span>
+
+          <div className="topbar-right">
+            <span className={`status-dot ${serverOnline ? "online" : ""}`} />
+            <span>
+              {loading ? "Checking..." : serverOnline ? "System online" : "Offline"}
+            </span>
+          </div>
+        </header>
+
+        <section className="content">
+          {selectedCategory ? (
+            <>
+              <div className="page-heading">
+                <div>
+                  <button className="back-button" onClick={goHome}>
+                    <ChevronLeft size={16} /> Back to overview
+                  </button>
+
+                  <div className="eyebrow">YOUR LIBRARY</div>
+                  <h1>{categoryDetails[selectedCategory].title}</h1>
+                  <p>{categoryDetails[selectedCategory].description}</p>
+                </div>
+
+                <button
+                  className="refresh-button"
+                  onClick={() => fetchLibrary(selectedCategory)}
+                  disabled={filesLoading}
+                >
+                  <RefreshCw size={15} />
+                  Refresh
+                </button>
+              </div>
+
+              <div className="section-heading">FILES</div>
+
+              <div className="library-summary">
+                <FolderOpen size={18} />
+                <span>{files.length} files</span>
+                <span className="summary-muted">
+                  {formatSize(files.reduce((total, file) => total + file.size, 0))}
+                </span>
+              </div>
+
+              {filesLoading ? (
+                <div className="empty-state">Loading files...</div>
+              ) : libraryError ? (
+                <div className="empty-state">{libraryError}</div>
+              ) : files.length === 0 ? (
+                <div className="empty-state">
+                  <FolderOpen size={32} />
+                  <h3>This folder is empty</h3>
+                  <p>Add files to data/{selectedCategory} on your tablet.</p>
+                </div>
+              ) : (
+                <div className="file-list">
+                  {files.map((file) => (
+                    <div className="file-row" key={file.path}>
+                      <div className="file-icon">
+                        <File size={19} />
+                      </div>
+
+                      <div className="file-info">
+                        <div className="file-name">{file.name}</div>
+                        <div className="file-path">{file.path}</div>
+                      </div>
+
+                      <div className="file-meta">
+                        <span>{formatSize(file.size)}</span>
+                        <span>
+                          {new Date(file.modifiedAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="page-heading">
+                <div>
+                  <div className="eyebrow">YOUR PERSONAL NETWORK</div>
+                  <h1>Overview</h1>
+                  <p>Your content. Your devices. Your space.</p>
+                </div>
+
+                <button
+                  className="refresh-button"
+                  onClick={() => {
+                    fetchStatus();
+                    fetchContent();
+                  }}
+                >
+                  <RefreshCw size={15} />
+                  Refresh
+                </button>
+              </div>
+
+              <div className="section-heading">SYSTEM STATUS</div>
+
+              <div className="stats-grid">
+                <div className="stat-card">
+                  <div className="stat-top">
+                    <span>Server status</span>
+                    <Activity size={18} />
+                  </div>
+                  <div className="stat-value">
+                    {loading ? "Checking" : serverOnline ? "Online" : "Offline"}
+                  </div>
+                  <div className="stat-description">
+                    {serverOnline ? "API responding normally" : "Cannot reach backend"}
+                  </div>
+                </div>
+
+                <div className="stat-card">
+                  <div className="stat-top">
+                    <span>Hotspot</span>
+                    <Wifi size={18} />
+                  </div>
+                  <div className="stat-value">
+                    {network?.hotspot ? "Available" : "Unavailable"}
+                  </div>
+                  <div className="stat-description">
+                    {network?.hotspot?.ip || "No hotspot address detected"}
+                  </div>
+                </div>
+
+                <div className="stat-card">
+                  <div className="stat-top">
+                    <span>Wi-Fi</span>
+                    <RadioTower size={18} />
+                  </div>
+                  <div className="stat-value">
+                    {network?.wifi ? "Connected" : "Disconnected"}
+                  </div>
+                  <div className="stat-description">
+                    {network?.wifi?.ip || "No Wi-Fi address detected"}
+                  </div>
+                </div>
+
+                <div className="stat-card">
+                  <div className="stat-top">
+                    <span>Storage</span>
+                    <HardDrive size={18} />
+                  </div>
+                  <div className="stat-value">Local</div>
+                  <div className="stat-description">
+                    Content stored on this tablet
+                  </div>
+                </div>
+              </div>
+
+              <div className="section-heading">YOUR LIBRARY</div>
+
+              <div className="library-grid">
+                {(["media", "knowledge", "documents"] as Category[]).map((category) => {
+                  const Icon = categoryDetails[category].icon;
+                  const stats = content?.[category];
+
+                  return (
+                    <button
+                      className="library-card"
+                      key={category}
+                      onClick={() => openCategory(category)}
+                    >
+                      <div className="library-icon">
+                        <Icon size={21} />
+                      </div>
+                      <div>
+                        <h3>{categoryDetails[category].title}</h3>
+                        <p>{stats?.count ?? 0} files</p>
+                        <p>{formatSize(stats?.totalSize ?? 0)}</p>
+                      </div>
+                      <ArrowUpRight size={17} className="card-arrow" />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="section-heading">CONNECTION</div>
+
+              <div className="connection-card">
+                <div>
+                  <div className="connection-title">
+                    <Wifi size={18} />
+                    Hotspot connection
+                  </div>
+                  <p>Connect another device to your tablet's hotspot.</p>
+                  <div className="connection-address">
+                    {hotspotUrl || "Hotspot unavailable"}
+                  </div>
+                </div>
+
+                <div className="connection-status">
+                  <span className={`status-dot ${hotspotUrl ? "online" : ""}`} />
+                  {hotspotUrl ? "Ready" : "Unavailable"}
+                </div>
+              </div>
+
+              <footer>
+                <span>mea · Your personal offline space</span>
+                <span>
+                  Last checked: {lastChecked ? lastChecked.toLocaleTimeString() : "--"}
+                </span>
+              </footer>
+            </>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+export default App;

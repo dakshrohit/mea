@@ -1,0 +1,15 @@
+
+{
+  "name": "mea",
+  "version": "0.1.0",
+  "description": "Portable offline-first content server",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
+
