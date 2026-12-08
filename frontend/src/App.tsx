@@ -18,9 +18,11 @@ import {
   ChevronLeft,
 } from "lucide-react";
 
+import UploadPanel from "./components/UploadPanel";
 import "./App.css";
 
 type Category = "media" | "documents" | "knowledge";
+type Page = Category | "uploads";
 
 interface NetworkEntry {
   interface: string;
@@ -53,15 +55,29 @@ interface LibraryFile {
 }
 
 const categoryDetails = {
-  media: { title: "Media", icon: Film, description: "Your movies and videos" },
-  documents: { title: "Documents", icon: FileText, description: "Books, PDFs and files" },
-  knowledge: { title: "Knowledge", icon: BookOpen, description: "Your offline knowledge library" },
+  media: {
+    title: "Media",
+    icon: Film,
+    description: "Your movies and videos",
+  },
+  documents: {
+    title: "Documents",
+    icon: FileText,
+    description: "Books, PDFs and files",
+  },
+  knowledge: {
+    title: "Knowledge",
+    icon: BookOpen,
+    description: "Your offline knowledge library",
+  },
 };
 
 function formatSize(bytes: number) {
   if (bytes === 0) return "0 Bytes";
+
   const units = ["Bytes", "KB", "MB", "GB", "TB"];
   const index = Math.floor(Math.log(bytes) / Math.log(1024));
+
   return `${(bytes / Math.pow(1024, index)).toFixed(2)} ${units[index]}`;
 }
 
@@ -72,7 +88,7 @@ function App() {
   const [content, setContent] = useState<ContentSummary | null>(null);
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
 
-  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<Page | null>(null);
   const [files, setFiles] = useState<LibraryFile[]>([]);
   const [filesLoading, setFilesLoading] = useState(false);
   const [libraryError, setLibraryError] = useState("");
@@ -104,10 +120,16 @@ function App() {
   async function fetchContent() {
     try {
       const response = await fetch("/api/content/summary");
-      if (!response.ok) throw new Error("Unable to fetch content");
+
+      if (!response.ok) {
+        throw new Error("Unable to fetch content");
+      }
 
       const data = await response.json();
-      if (data.success) setContent(data.content);
+
+      if (data.success) {
+        setContent(data.content);
+      }
     } catch (error) {
       console.error("Content summary error:", error);
     }
@@ -119,11 +141,16 @@ function App() {
 
     try {
       const response = await fetch(`/api/library/${category}`);
-      if (!response.ok) throw new Error("Unable to load files");
+
+      if (!response.ok) {
+        throw new Error("Unable to load files");
+      }
 
       const data = await response.json();
 
-      if (!data.success) throw new Error(data.message || "Library error");
+      if (!data.success) {
+        throw new Error(data.message || "Library error");
+      }
 
       setFiles(data.files);
     } catch (error) {
@@ -139,6 +166,10 @@ function App() {
   function openCategory(category: Category) {
     setSelectedCategory(category);
     fetchLibrary(category);
+  }
+
+  function openUploads() {
+    setSelectedCategory("uploads");
   }
 
   function goHome() {
@@ -157,7 +188,37 @@ function App() {
     return () => clearInterval(interval);
   }, []);
 
+  // Refresh library information after a successful upload.
+  useEffect(() => {
+    function handleContentUpdate() {
+      fetchContent();
+
+      if (
+        selectedCategory &&
+        selectedCategory !== "uploads"
+      ) {
+        fetchLibrary(selectedCategory);
+      }
+    }
+
+    window.addEventListener("mea-content-updated", handleContentUpdate);
+
+    return () => {
+      window.removeEventListener(
+        "mea-content-updated",
+        handleContentUpdate
+      );
+    };
+  }, [selectedCategory]);
+
   const hotspotUrl = network?.hotspot?.url;
+
+  const breadcrumb =
+    selectedCategory === "uploads"
+      ? "Uploads"
+      : selectedCategory
+        ? categoryDetails[selectedCategory].title
+        : "Overview";
 
   return (
     <div className="app-shell">
@@ -180,32 +241,45 @@ function App() {
             Overview
           </button>
 
-          {(["media", "knowledge", "documents"] as Category[]).map((category) => {
-            const Icon = categoryDetails[category].icon;
+          {(["media", "knowledge", "documents"] as Category[]).map(
+            (category) => {
+              const Icon = categoryDetails[category].icon;
 
-            return (
-              <button
-                key={category}
-                className={`nav-item ${selectedCategory === category ? "active" : ""}`}
-                onClick={() => openCategory(category)}
-              >
-                <Icon size={17} />
-                {categoryDetails[category].title}
-              </button>
-            );
-          })}
+              return (
+                <button
+                  key={category}
+                  className={`nav-item ${
+                    selectedCategory === category ? "active" : ""
+                  }`}
+                  onClick={() => openCategory(category)}
+                >
+                  <Icon size={17} />
+                  {categoryDetails[category].title}
+                </button>
+              );
+            }
+          )}
 
-          <button className="nav-item" onClick={() => alert("Uploads coming next")}>
+          <button
+            className={`nav-item ${
+              selectedCategory === "uploads" ? "active" : ""
+            }`}
+            onClick={openUploads}
+          >
             <Upload size={17} />
             Uploads
           </button>
         </nav>
 
         <div className="sidebar-bottom">
-          <button className="nav-item" onClick={() => alert("Settings coming later")}>
+          <button
+            className="nav-item"
+            onClick={() => alert("Settings coming later")}
+          >
             <Settings size={17} />
             Settings
           </button>
+
           <div className="version">mea v0.1.0</div>
         </div>
       </aside>
@@ -217,24 +291,46 @@ function App() {
           </button>
 
           <span className="breadcrumb">
-            Workspace / {selectedCategory ? categoryDetails[selectedCategory].title : "Overview"}
+            Workspace / {breadcrumb}
           </span>
 
           <div className="topbar-right">
             <span className={`status-dot ${serverOnline ? "online" : ""}`} />
             <span>
-              {loading ? "Checking..." : serverOnline ? "System online" : "Offline"}
+              {loading
+                ? "Checking..."
+                : serverOnline
+                  ? "System online"
+                  : "Offline"}
             </span>
           </div>
         </header>
 
         <section className="content">
-          {selectedCategory ? (
+          {selectedCategory === "uploads" ? (
             <>
               <div className="page-heading">
                 <div>
                   <button className="back-button" onClick={goHome}>
-                    <ChevronLeft size={16} /> Back to overview
+                    <ChevronLeft size={16} />
+                    Back to overview
+                  </button>
+
+                  <div className="eyebrow">CONTENT MANAGEMENT</div>
+                  <h1>Uploads</h1>
+                  <p>Add files to your local mea library.</p>
+                </div>
+              </div>
+
+              <UploadPanel />
+            </>
+          ) : selectedCategory ? (
+            <>
+              <div className="page-heading">
+                <div>
+                  <button className="back-button" onClick={goHome}>
+                    <ChevronLeft size={16} />
+                    Back to overview
                   </button>
 
                   <div className="eyebrow">YOUR LIBRARY</div>
@@ -258,7 +354,9 @@ function App() {
                 <FolderOpen size={18} />
                 <span>{files.length} files</span>
                 <span className="summary-muted">
-                  {formatSize(files.reduce((total, file) => total + file.size, 0))}
+                  {formatSize(
+                    files.reduce((total, file) => total + file.size, 0)
+                  )}
                 </span>
               </div>
 
@@ -326,10 +424,16 @@ function App() {
                     <Activity size={18} />
                   </div>
                   <div className="stat-value">
-                    {loading ? "Checking" : serverOnline ? "Online" : "Offline"}
+                    {loading
+                      ? "Checking"
+                      : serverOnline
+                        ? "Online"
+                        : "Offline"}
                   </div>
                   <div className="stat-description">
-                    {serverOnline ? "API responding normally" : "Cannot reach backend"}
+                    {serverOnline
+                      ? "API responding normally"
+                      : "Cannot reach backend"}
                   </div>
                 </div>
 
@@ -374,28 +478,32 @@ function App() {
               <div className="section-heading">YOUR LIBRARY</div>
 
               <div className="library-grid">
-                {(["media", "knowledge", "documents"] as Category[]).map((category) => {
-                  const Icon = categoryDetails[category].icon;
-                  const stats = content?.[category];
+                {(["media", "knowledge", "documents"] as Category[]).map(
+                  (category) => {
+                    const Icon = categoryDetails[category].icon;
+                    const stats = content?.[category];
 
-                  return (
-                    <button
-                      className="library-card"
-                      key={category}
-                      onClick={() => openCategory(category)}
-                    >
-                      <div className="library-icon">
-                        <Icon size={21} />
-                      </div>
-                      <div>
-                        <h3>{categoryDetails[category].title}</h3>
-                        <p>{stats?.count ?? 0} files</p>
-                        <p>{formatSize(stats?.totalSize ?? 0)}</p>
-                      </div>
-                      <ArrowUpRight size={17} className="card-arrow" />
-                    </button>
-                  );
-                })}
+                    return (
+                      <button
+                        className="library-card"
+                        key={category}
+                        onClick={() => openCategory(category)}
+                      >
+                        <div className="library-icon">
+                          <Icon size={21} />
+                        </div>
+
+                        <div>
+                          <h3>{categoryDetails[category].title}</h3>
+                          <p>{stats?.count ?? 0} files</p>
+                          <p>{formatSize(stats?.totalSize ?? 0)}</p>
+                        </div>
+
+                        <ArrowUpRight size={17} className="card-arrow" />
+                      </button>
+                    );
+                  }
+                )}
               </div>
 
               <div className="section-heading">CONNECTION</div>
@@ -406,7 +514,9 @@ function App() {
                     <Wifi size={18} />
                     Hotspot connection
                   </div>
+
                   <p>Connect another device to your tablet's hotspot.</p>
+
                   <div className="connection-address">
                     {hotspotUrl || "Hotspot unavailable"}
                   </div>
@@ -421,7 +531,10 @@ function App() {
               <footer>
                 <span>mea · Your personal offline space</span>
                 <span>
-                  Last checked: {lastChecked ? lastChecked.toLocaleTimeString() : "--"}
+                  Last checked:{" "}
+                  {lastChecked
+                    ? lastChecked.toLocaleTimeString()
+                    : "--"}
                 </span>
               </footer>
             </>
