@@ -2,7 +2,7 @@
 
 
 const express = require("express");
-
+const uploadRouter = require("./uploads");
 const {getNetworkInfo} = require("./network");
 const { getContentSummary } = require("./content");
 const app = express();
@@ -85,6 +85,8 @@ app.get("/api/library/:category", async (req, res) => {
     });
   }
 });
+
+app.use("/api/upload", uploadRouter);
 
 // previousNetworkState stores the last detected network configuration.
 // getNetworkInfo() retrieves the current interfaces and IP addresses.
