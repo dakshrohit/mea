@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-
+import { QRCodeSVG } from "qrcode.react";
 import {
 Trash2,
   RadioTower,
@@ -252,7 +252,12 @@ function App() {
     };
   }, [selectedCategory]);
 
-  const hotspotUrl = network?.hotspot?.url;
+
+ //  const hotspotUrl = network?.hotspot?.url;
+
+  // Prefer the hotspot address; fall back to Wi-Fi.
+  const connectUrl = network?.hotspot?.url || network?.wifi?.url;
+  const connectVia = network?.hotspot ? "hotspot" : "Wi-Fi network";
 
   const breadcrumb =
     selectedCategory === "uploads"
@@ -580,7 +585,7 @@ function App() {
 
               <div className="section-heading">CONNECTION</div>
 
-              <div className="connection-card">
+ {/*  <div className="connection-card">
                 <div>
                   <div className="connection-title">
                     <Wifi size={18} />
@@ -599,7 +604,43 @@ function App() {
                   {hotspotUrl ? "Ready" : "Unavailable"}
                 </div>
               </div>
+*/}
 
+              <div className="connection-card">
+                <div className="connection-details">
+                  <div className="connection-title">
+                    <Wifi size={18} />
+                    Connect a device
+                  </div>
+
+                  <p>
+                    Join this tablet's {connectVia}, then scan the code with
+                    your phone camera to open mea.
+                  </p>
+
+                  <div className="connection-address">
+                    {connectUrl || "No network address detected"}
+                  </div>
+
+                  <div className="connection-status">
+                    <span className={`status-dot ${connectUrl ? "online" : ""}`} />
+                    {connectUrl ? "Ready" : "Unavailable"}
+                  </div>
+                </div>
+
+                {connectUrl && (
+                  <div className="qr-box">
+                    <QRCodeSVG
+                      value={connectUrl}
+                      size={148}
+                      level="M"
+                      marginSize={2}
+                      bgColor="#ffffff"
+                      fgColor="#09090b"
+                    />
+                  </div>
+                )}
+              </div>
               <footer>
                 <span>mea · Your personal offline space</span>
                 <span>

@@ -863,3 +863,28 @@ footer {
   font-weight: 600;
   font-size: 13px;
   text-decoration: none;
+
+/* ---------- Connect QR code ---------- */
+.connection-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.connection-details {
+  flex: 1;
+  min-width: 220px;
+}
+
+.connection-details .connection-status {
+  margin-top: 14px;
+}
+
+.qr-box {
+  background: #ffffff;
+  padding: 8px;
+  border-radius: 10px;
+  line-height: 0;
+}
