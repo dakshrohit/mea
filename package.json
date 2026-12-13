@@ -5,8 +5,11 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
-  },
+    "dev": "node --watch src/server.js",
+   "build": "npm --prefix frontend run build" 
+
+
+ },
   "dependencies": {
     "express": "^5.1.0",
     "multer": "^2.5.0"

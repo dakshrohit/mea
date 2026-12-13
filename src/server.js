@@ -1,4 +1,5 @@
 const express = require("express");
+const path = require("path");
 const uploadRouter = require("./uploads");
 const { getNetworkInfo } = require("./network");
 const { getContentSummary } = require("./content");
@@ -12,8 +13,9 @@ const PORT = 3000;
 
 app.use(express.json());
 
-// Main endpoint
-app.get("/", (req, res) => {
+
+// API info endpoint
+app.get("/api", (req, res) => {
   res.json({
     name: "mea",
     version: "0.1.0",
@@ -21,6 +23,7 @@ app.get("/", (req, res) => {
     status: "online"
   });
 });
+
 
 // Health check
 app.get("/health", (req, res) => {
@@ -161,6 +164,25 @@ app.delete("/api/library/:category", async (req, res) => {
 
 // File uploads
 app.use("/api/upload", uploadRouter);
+
+// ---------- Frontend (built React app) ----------
+const FRONTEND_DIR = path.join(__dirname, "..", "frontend", "dist");
+
+// Serve the built files (index.html, JS, CSS, icons).
+app.use(express.static(FRONTEND_DIR));
+
+// Any other page address loads the React app.
+// API routes are skipped so a wrong API URL still returns an error.
+app.use((req, res, next) => {
+  if (req.method !== "GET" || req.path.startsWith("/api")) {
+    return next();
+  }
+
+  res.sendFile(path.join(FRONTEND_DIR, "index.html"), (error) => {
+    if (error) next();
+  });
+});
+
 
 // previousNetworkState stores the last detected network configuration.
 // getNetworkInfo() retrieves the current interfaces and IP addresses.
