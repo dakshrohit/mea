@@ -1,6 +1,8 @@
 
 import { useEffect, useState } from "react";
+
 import {
+Trash2,
   RadioTower,
   Wifi,
   Film,
@@ -92,6 +94,8 @@ function App() {
   const [files, setFiles] = useState<LibraryFile[]>([]);
   const [filesLoading, setFilesLoading] = useState(false);
   const [libraryError, setLibraryError] = useState("");
+  const [deletingPath, setDeletingPath] = useState<string | null>(null);
+
 
   async function fetchStatus() {
     try {
@@ -162,6 +166,41 @@ function App() {
       setFilesLoading(false);
     }
   }
+
+
+  async function deleteFile(file: LibraryFile) {
+    if (!selectedCategory || selectedCategory === "uploads") return;
+
+    const confirmed = window.confirm(
+      `Delete "${file.name}"?\n\nThis permanently removes it from the tablet.`
+    );
+
+    if (!confirmed) return;
+
+    setDeletingPath(file.path);
+
+    try {
+      const response = await fetch(
+        `/api/library/${selectedCategory}?path=${encodeURIComponent(file.path)}`,
+        { method: "DELETE" }
+      );
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok || !data?.success) {
+        throw new Error(data?.message || "Unable to delete file");
+      }
+
+      // Remove it from the list straight away, then refresh counts.
+      setFiles((current) => current.filter((item) => item.path !== file.path));
+      window.dispatchEvent(new Event("mea-content-updated"));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Unable to delete file");
+    } finally {
+      setDeletingPath(null);
+    }
+  }
+
 
   function openCategory(category: Category) {
     setSelectedCategory(category);
@@ -373,7 +412,13 @@ function App() {
               ) : (
                 <div className="file-list">
                   {files.map((file) => (
-                    <div className="file-row" key={file.path}>
+                                        <div
+                      className={`file-row ${
+                        deletingPath === file.path ? "deleting" : ""
+                      }`}
+                      key={file.path}
+                    >
+
                       <div className="file-icon">
                         <File size={19} />
                       </div>
@@ -386,9 +431,20 @@ function App() {
                       <div className="file-meta">
                         <span>{formatSize(file.size)}</span>
                         <span>
-                          {new Date(file.modifiedAt).toLocaleDateString()}
+                                                         {new Date(file.modifiedAt).toLocaleDateString()}
                         </span>
                       </div>
+                      <button
+                        type="button"
+                        className="file-delete"
+                        onClick={() => deleteFile(file)}
+                        disabled={deletingPath !== null}
+                        aria-label={`Delete ${file.name}`}
+                        title="Delete file"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+
                     </div>
                   ))}
                 </div>
