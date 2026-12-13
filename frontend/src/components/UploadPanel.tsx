@@ -27,7 +27,8 @@ export default function UploadPanel() {
   }
 
   function uploadFile(file: File) {
-    const id = crypto.randomUUID();
+   // const id = crypto.randomUUID();  works only on https or localhost and not on http
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
     setUploads((current) => [
       {
