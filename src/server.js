@@ -1,13 +1,12 @@
-
-
-
 const express = require("express");
 const uploadRouter = require("./uploads");
-const {getNetworkInfo} = require("./network");
+const { getNetworkInfo } = require("./network");
 const { getContentSummary } = require("./content");
+const { getLibraryFiles, deleteLibraryFile } = require("./library");
+
 const app = express();
 const PORT = 3000;
-const { getLibraryFiles } = require("./library");
+
 app.use(express.json());
 
 // Main endpoint
@@ -39,7 +38,7 @@ app.get("/api/network", (req, res) => {
   });
 });
 
-
+// Content summary (file counts and sizes)
 app.get("/api/content/summary", async (req, res) => {
   try {
     const summary = await getContentSummary();
@@ -58,7 +57,7 @@ app.get("/api/content/summary", async (req, res) => {
   }
 });
 
-
+// List files in a library folder
 app.get("/api/library/:category", async (req, res) => {
   try {
     const files = await getLibraryFiles(req.params.category);
@@ -86,6 +85,41 @@ app.get("/api/library/:category", async (req, res) => {
   }
 });
 
+// Delete a file from a library folder
+// Example: DELETE /api/library/media?path=holiday.jpg
+app.delete("/api/library/:category", async (req, res) => {
+  try {
+    const deleted = await deleteLibraryFile(
+      req.params.category,
+      req.query.path
+    );
+
+    console.log(`[DELETE] ${req.params.category}/${deleted.path}`);
+
+    res.json({
+      success: true,
+      message: "File deleted",
+      category: req.params.category,
+      file: deleted
+    });
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({
+        success: false,
+        message: error.message
+      });
+    }
+
+    console.error("Delete error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to delete file"
+    });
+  }
+});
+
+// File uploads
 app.use("/api/upload", uploadRouter);
 
 // previousNetworkState stores the last detected network configuration.
@@ -94,8 +128,6 @@ app.use("/api/upload", uploadRouter);
 // We compare the current state with the previous state.
 // If something changes, mea logs the new network information.
 // setInterval() repeats this check every five seconds.
-
-
 
 let previousNetworkState = "";
 
@@ -133,4 +165,3 @@ app.listen(PORT, "0.0.0.0", () => {
   // Check network interfaces every 5 seconds
   setInterval(checkNetworkChanges, 5000);
 });
-
