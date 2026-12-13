@@ -1,4 +1,5 @@
 const express = require("express");
+const fsPromises = require("fs/promises");
 const path = require("path");
 const qrcode = require("qrcode-terminal");
 const uploadRouter = require("./uploads");
@@ -34,6 +35,28 @@ app.get("/health", (req, res) => {
     uptime: process.uptime(),
     timestamp: new Date().toISOString()
   });
+});
+
+// Free and total space on the disk that holds mea's files
+app.get("/api/storage", async (req, res) => {
+  try {
+    const stats = await fsPromises.statfs(path.join(__dirname, ".."));
+
+    const total = stats.blocks * stats.bsize;
+    const free = stats.bavail * stats.bsize;
+
+    res.json({
+      success: true,
+      storage: { total, free, used: total - free }
+    });
+  } catch (error) {
+    console.error("Storage error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to read storage"
+    });
+  }
 });
 
 // Network information

@@ -888,3 +888,23 @@ footer {
   border-radius: 10px;
   line-height: 0;
 }
+
+/* ---------- Storage bar ---------- */
+.storage-bar {
+  height: 5px;
+  margin-top: 12px;
+  background: #27272a;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.storage-bar-fill {
+  height: 100%;
+  background: #eab308;
+  border-radius: 10px;
+  transition: width 0.3s;
+}
+
+.storage-bar-fill.critical {
+  background: #ef4444;
+}

@@ -33,6 +33,12 @@ interface NetworkEntry {
   url: string;
 }
 
+interface StorageInfo {
+  total: number;
+  free: number;
+  used: number;
+}
+
 interface NetworkResponse {
   hotspot: NetworkEntry | null;
   wifi: NetworkEntry | null;
@@ -97,6 +103,7 @@ function App() {
   const [libraryError, setLibraryError] = useState("");
   const [deletingPath, setDeletingPath] = useState<string | null>(null);
   const [viewingFile, setViewingFile] = useState<LibraryFile | null>(null);
+  const [storage, setStorage] = useState<StorageInfo | null>(null);
 
 
   async function fetchStatus() {
@@ -121,9 +128,28 @@ function App() {
     } finally {
       setLoading(false);
     }
+
   }
 
+
+
+  async function fetchStorage() {
+    try {
+      const response = await fetch("/api/storage");
+      const data = await response.json();
+
+      if (data.success) {
+        setStorage(data.storage);
+      }
+    } catch (error) {
+      console.error("Storage error:", error);
+    }
+  }
+
+
+
   async function fetchContent() {
+fetchStorage();
     try {
       const response = await fetch("/api/content/summary");
 
@@ -254,7 +280,10 @@ function App() {
 
 
  //  const hotspotUrl = network?.hotspot?.url;
-
+  const usedPercent =
+    storage && storage.total > 0
+      ? Math.round((storage.used / storage.total) * 100)
+      : 0;
   // Prefer the hotspot address; fall back to Wi-Fi.
   const connectUrl = network?.hotspot?.url || network?.wifi?.url;
   const connectVia = network?.hotspot ? "hotspot" : "Wi-Fi network";
@@ -545,10 +574,25 @@ function App() {
                     <span>Storage</span>
                     <HardDrive size={18} />
                   </div>
-                  <div className="stat-value">Local</div>
-                  <div className="stat-description">
-                    Content stored on this tablet
+                                    <div className="stat-value">
+                    {storage ? `${formatSize(storage.free)} free` : "Checking"}
                   </div>
+                  <div className="stat-description">
+                    {storage
+                      ? `of ${formatSize(storage.total)} · ${usedPercent}% used`
+                      : "Reading tablet storage"}
+                  </div>
+
+                  {storage && (
+                    <div className="storage-bar">
+                      <div
+                        className={`storage-bar-fill ${
+                          usedPercent >= 90 ? "critical" : ""
+                        }`}
+                        style={{ width: `${usedPercent}%` }}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 
