@@ -1,8 +1,8 @@
-# mea
+#                                                                mea
 
-**A personal, offline content server that runs on an Android tablet.**
+**Your files. Your network. No internet required.**
 
-mea turns an Android tablet into a self-hosted media and document server. Devices connect over the tablet's own Wi-Fi hotspot (or a shared Wi-Fi network) and get a web dashboard to upload, browse, stream and manage files stored on the tablet. No internet connection, cloud account or external server is required.
+mea turns an Android tablet into a self-hosted server for your movies, music, photos and documents. Phones and laptops join the tablet's hotspot, scan a QR code, and get a fast web dashboard to stream, upload and manage everything on the tablet. No cloud account. No subscription. No signal needed.
 
 ![Node.js](https://img.shields.io/badge/Node.js-Express-339933?logo=node.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-TypeScript-3178C6?logo=react&logoColor=white)
@@ -148,6 +148,20 @@ The server side, on the Android tablet itself. One tap on the `mea-start` home s
 - Process supervision and automatic crash recovery with pm2
 - Start on boot via Termux:Boot
 - One-tap start and stop from the Android home screen via Termux:Widget
+
+## How it works
+
+1. **Start the server.** Tap `mea-start` on the tablet's home screen, or let it start automatically on boot. pm2 launches the Node.js server on port 3000 and keeps it running.
+2. **Share the connection.** mea detects the tablet's hotspot and Wi-Fi addresses and shows a QR code in the terminal and on the dashboard. It updates automatically if the IP changes.
+3. **Connect a device.** A phone or laptop joins the tablet's hotspot and scans the QR code. The dashboard opens in the browser with no app install.
+4. **Use the library.** Browse Media, Documents and Knowledge, upload files with live progress, stream videos with instant seeking, view images, and delete what you no longer need.
+5. **Stop the server.** Tap `mea-stop`. The server shuts down and the tablet goes back to normal power use.
+
+```
+Tap mea-start ──► Server starts ──► QR code shown ──► Device scans ──► Browse, stream, upload
+                                                                               │
+Tap mea-stop  ◄────────────────────────────────────────────────────────────────┘
+```
 
 ## Architecture
 
@@ -420,14 +434,3 @@ On Android 12 and later, if mea stops unexpectedly, enable **Developer options >
 - **Interface names.** Hotspot and Wi-Fi detection assume `ap0` and `wlan0`. Other devices may use different names.
 - **Thumbnails** load the original image file. Very large photo libraries may load slowly.
 - **Uploaded file names** include the timestamp prefix in the library view.
-
-## Roadmap
-
-- [ ] Access control (PIN or password with signed sessions)
-- [ ] Display original file names without the upload prefix
-- [ ] Generated thumbnails for images and video
-- [ ] In-app PDF and document reader for the Knowledge library
-- [ ] Search and sorting
-- [ ] Folder creation and file renaming
-- [ ] Configurable network interface names
-- [ ] One-command installer for new devices
