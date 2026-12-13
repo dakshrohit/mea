@@ -2,8 +2,11 @@ const express = require("express");
 const uploadRouter = require("./uploads");
 const { getNetworkInfo } = require("./network");
 const { getContentSummary } = require("./content");
-const { getLibraryFiles, deleteLibraryFile } = require("./library");
-
+const {
+  getLibraryFiles,
+  resolveLibraryFile,
+  deleteLibraryFile
+} = require("./library");
 const app = express();
 const PORT = 3000;
 
@@ -81,6 +84,43 @@ app.get("/api/library/:category", async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Unable to read library"
+    });
+  }
+});
+
+
+// Open / stream a file from a library folder
+// Example: GET /api/files/media?path=movie.mp4
+app.get("/api/files/:category", async (req, res) => {
+  try {
+    const file = await resolveLibraryFile(
+      req.params.category,
+      req.query.path
+    );
+
+    // sendFile sets the right Content-Type and supports
+    // Range requests, so videos can seek without downloading everything.
+    res.sendFile(file.fullPath, { dotfiles: "allow" }, (error) => {
+      if (error && !res.headersSent) {
+        res.status(error.status || 500).json({
+          success: false,
+          message: "Unable to send file"
+        });
+      }
+    });
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({
+        success: false,
+        message: error.message
+      });
+    }
+
+    console.error("File open error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to open file"
     });
   }
 });

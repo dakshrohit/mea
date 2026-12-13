@@ -52,7 +52,7 @@ async function getLibraryFiles(category) {
   return files.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-// ---------- File deletion ----------
+// ---------- Shared helpers ----------
 
 function libraryError(status, message) {
   const error = new Error(message);
@@ -70,7 +70,9 @@ function isInside(parent, child) {
   );
 }
 
-async function deleteLibraryFile(category, relativePath) {
+// Checks a requested file is safely inside its library folder
+// and returns its full path. Used by both "open" and "delete".
+async function resolveLibraryFile(category, relativePath) {
   if (!CATEGORIES.includes(category)) {
     throw libraryError(400, "Invalid library category");
   }
@@ -80,10 +82,10 @@ async function deleteLibraryFile(category, relativePath) {
   }
 
   const categoryDir = path.join(DATA_DIR, category);
-  const target = path.resolve(categoryDir, relativePath);
+  const fullPath = path.resolve(categoryDir, relativePath);
 
   // 1. Block "../" tricks and absolute paths.
-  if (!isInside(categoryDir, target)) {
+  if (!isInside(categoryDir, fullPath)) {
     throw libraryError(400, "Invalid file path");
   }
 
@@ -93,7 +95,7 @@ async function deleteLibraryFile(category, relativePath) {
 
   try {
     realCategoryDir = await fs.realpath(categoryDir);
-    realParentDir = await fs.realpath(path.dirname(target));
+    realParentDir = await fs.realpath(path.dirname(fullPath));
   } catch (error) {
     if (error.code === "ENOENT") throw libraryError(404, "File not found");
     throw error;
@@ -106,24 +108,35 @@ async function deleteLibraryFile(category, relativePath) {
     throw libraryError(400, "Invalid file path");
   }
 
-  // 3. Only delete regular files (never folders or symlinks).
+  // 3. Only allow regular files (never folders or symlinks).
   let stats;
 
   try {
-    stats = await fs.lstat(target);
+    stats = await fs.lstat(fullPath);
   } catch (error) {
     if (error.code === "ENOENT") throw libraryError(404, "File not found");
     throw error;
   }
 
   if (!stats.isFile()) {
-    throw libraryError(400, "Only files can be deleted");
+    throw libraryError(400, "Not a file");
   }
 
-  await fs.unlink(target);
+  return { fullPath, categoryDir, stats };
+}
 
-  // 4. Tidy up sub-folders left empty (never the category folder itself).
-  let directory = path.dirname(target);
+// ---------- File deletion ----------
+
+async function deleteLibraryFile(category, relativePath) {
+  const { fullPath, categoryDir, stats } = await resolveLibraryFile(
+    category,
+    relativePath
+  );
+
+  await fs.unlink(fullPath);
+
+  // Tidy up sub-folders left empty (never the category folder itself).
+  let directory = path.dirname(fullPath);
 
   while (isInside(categoryDir, directory)) {
     try {
@@ -135,9 +148,9 @@ async function deleteLibraryFile(category, relativePath) {
   }
 
   return {
-    path: path.relative(categoryDir, target).split(path.sep).join("/"),
+    path: path.relative(categoryDir, fullPath).split(path.sep).join("/"),
     size: stats.size
   };
 }
 
-module.exports = { getLibraryFiles, deleteLibraryFile };
+module.exports = { getLibraryFiles, resolveLibraryFile, deleteLibraryFile };
