@@ -1,5 +1,6 @@
 const express = require("express");
 const path = require("path");
+const qrcode = require("qrcode-terminal");
 const uploadRouter = require("./uploads");
 const { getNetworkInfo } = require("./network");
 const { getContentSummary } = require("./content");
@@ -210,7 +211,13 @@ function checkNetworkChanges() {
       "Wi-Fi:",
       network.wifi?.url || "Unavailable"
     );
+    // Show a QR code for the address phones should open.
+    const connectUrl = network.hotspot?.url || network.wifi?.url;
 
+    if (connectUrl) {
+      console.log(`\nScan to open mea: ${connectUrl}\n`);
+      qrcode.generate(connectUrl, { small: true });
+    }
     previousNetworkState = currentState;
   }
 }
