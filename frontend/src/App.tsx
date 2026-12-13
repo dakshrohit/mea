@@ -21,6 +21,7 @@ Trash2,
 } from "lucide-react";
 
 import UploadPanel from "./components/UploadPanel";
+import MediaViewer, { getFileKind, fileUrl } from "./components/MediaViewer";
 import "./App.css";
 
 type Category = "media" | "documents" | "knowledge";
@@ -95,6 +96,7 @@ function App() {
   const [filesLoading, setFilesLoading] = useState(false);
   const [libraryError, setLibraryError] = useState("");
   const [deletingPath, setDeletingPath] = useState<string | null>(null);
+  const [viewingFile, setViewingFile] = useState<LibraryFile | null>(null);
 
 
   async function fetchStatus() {
@@ -417,10 +419,21 @@ function App() {
                         deletingPath === file.path ? "deleting" : ""
                       }`}
                       key={file.path}
+                      onClick={() => setViewingFile(file)}
                     >
-
                       <div className="file-icon">
-                        <File size={19} />
+                        {getFileKind(file.name) === "image" ? (
+                          <img
+                            className="file-thumb"
+                            src={fileUrl(selectedCategory, file.path)}
+                            alt=""
+                            loading="lazy"
+                          />
+                        ) : getFileKind(file.name) === "video" ? (
+                          <Film size={19} />
+                        ) : (
+                          <File size={19} />
+                        )}
                       </div>
 
                       <div className="file-info">
@@ -437,7 +450,10 @@ function App() {
                       <button
                         type="button"
                         className="file-delete"
-                        onClick={() => deleteFile(file)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          deleteFile(file);
+                        }}
                         disabled={deletingPath !== null}
                         aria-label={`Delete ${file.name}`}
                         title="Delete file"
@@ -597,6 +613,13 @@ function App() {
           )}
         </section>
       </main>
+      {viewingFile && selectedCategory && selectedCategory !== "uploads" && (
+        <MediaViewer
+          file={viewingFile}
+          category={selectedCategory}
+          onClose={() => setViewingFile(null)}
+        />
+      )}
     </div>
   );
 }
